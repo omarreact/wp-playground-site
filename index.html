@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WordPress Playground</title>
+<style>
+  html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#111;color:#fff}
+  header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;height:24px;background:#1d2327}
+  header a{color:#72aee6;text-decoration:none;font-size:14px}
+  iframe{display:block;width:100%;height:calc(100% - 44px);border:0;background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <strong>WordPress Playground</strong>
+  <span><a href="https://playground.wordpress.net/?blueprint-url=" id="open" target="_blank" rel="noopener">Open full screen ↗</a>
+  · <a href="https://developer.wordpress.org/playground/" target="_blank" rel="noopener">Docs</a></span>
+</header>
+<iframe id="pg" allow="cross-origin-isolated" title="WordPress Playground"></iframe>
+<script>
+  const bp = new URL('blueprint.json', location.href).href;
+  const url = 'https://playground.wordpress.net/?blueprint-url=' + encodeURIComponent(bp);
+  document.getElementById('pg').src = url;
+  document.getElementById('open').href = url;
+</script>
+</body>
+</html>

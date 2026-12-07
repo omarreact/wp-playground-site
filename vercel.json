@@ -1,0 +1,5 @@
+{
+  "headers": [
+    { "source": "/blueprint.json", "headers": [ { "key": "Access-Control-Allow-Origin", "value": "*" } ] }
+  ]
+}
