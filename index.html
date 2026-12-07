@@ -3,26 +3,131 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WordPress Playground</title>
+<title>WP Test Bench</title>
 <style>
-  html,body{margin:0;height:100%;font-family:system-ui,sans-serif;background:#111;color:#fff}
-  header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;height:24px;background:#1d2327}
-  header a{color:#72aee6;text-decoration:none;font-size:14px}
-  iframe{display:block;width:100%;height:calc(100% - 44px);border:0;background:#fff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font:14px system-ui,sans-serif;background:#111;color:#e5e7eb}
+  .app{display:grid;grid-template-columns:340px 1fr;height:100%}
+  aside{background:#1d2327;padding:16px;overflow:auto;border-right:1px solid #333}
+  h1{font-size:16px;margin:0 0 12px}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#9ca3af;margin:18px 0 6px}
+  label{display:block;margin:8px 0 3px;color:#cbd5e1}
+  input,select,textarea{width:100%;padding:7px 8px;border:1px solid #3c434a;border-radius:6px;background:#0f1417;color:#fff;font:inherit}
+  textarea{min-height:70px;font-family:ui-monospace,monospace;font-size:12px}
+  small{color:#8b95a1;display:block;margin-top:3px;line-height:1.4}
+  button{margin-top:14px;width:100%;padding:9px;border:0;border-radius:6px;background:#3858e9;color:#fff;font-weight:600;cursor:pointer}
+  button.sec{background:#2c3338;margin-top:6px}
+  main{position:relative}
+  iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+  @media(max-width:800px){.app{grid-template-columns:1fr;grid-template-rows:auto 60vh}}
 </style>
 </head>
 <body>
-<header>
-  <strong>WordPress Playground</strong>
-  <span><a href="https://playground.wordpress.net/?blueprint-url=" id="open" target="_blank" rel="noopener">Open full screen ↗</a>
-  · <a href="https://developer.wordpress.org/playground/" target="_blank" rel="noopener">Docs</a></span>
-</header>
-<iframe id="pg" allow="cross-origin-isolated" title="WordPress Playground"></iframe>
+<div class="app">
+<aside>
+  <h1>WP Test Bench</h1>
+
+  <h2>Environment</h2>
+  <label>PHP</label>
+  <select id="php"><option>8.3</option><option>8.2</option><option>8.1</option><option>8.0</option><option>7.4</option></select>
+  <label>WordPress</label>
+  <select id="wp"><option>latest</option><option>beta</option><option>6.7</option><option>6.6</option><option>6.5</option></select>
+  <label>Landing page</label>
+  <select id="landing">
+    <option value="/">Front page</option>
+    <option value="/wp-admin/site-editor.php">Site Editor</option>
+    <option value="/wp-admin/themes.php">Themes</option>
+    <option value="/wp-admin/plugins.php">Plugins</option>
+    <option value="/wp-admin/">Dashboard</option>
+  </select>
+
+  <h2>Theme</h2>
+  <label>wordpress.org slug</label>
+  <input id="themeSlug" placeholder="e.g. twentytwentyfive">
+  <label>or GitHub repo URL</label>
+  <input id="themeGit" placeholder="https://github.com/user/my-theme">
+  <label>Branch / ref</label>
+  <input id="themeRef" value="main">
+
+  <h2>Plugins</h2>
+  <label>wordpress.org slugs (one per line)</label>
+  <textarea id="plugSlugs" placeholder="query-monitor&#10;woocommerce"></textarea>
+  <label>GitHub repo URLs (one per line)</label>
+  <textarea id="plugGit" placeholder="https://github.com/user/my-plugin"></textarea>
+
+  <h2>Content</h2>
+  <label><input type="checkbox" id="demo" style="width:auto"> Import Theme Unit Test data</label>
+  <small>Loads the standard WordPress theme test content (posts, images, nested menus) from GitHub.</small>
+
+  <button id="load">Load / reload</button>
+  <button class="sec" id="share">Copy share link</button>
+  <button class="sec" id="full">Open full screen ↗</button>
+  <small>Private repos won't work. To test a local zip, drag it onto Plugins → Add New → Upload inside the preview. Everything resets on reload.</small>
+</aside>
+<main><iframe id="pg" title="WordPress Playground" allow="cross-origin-isolated"></iframe></main>
+</div>
 <script>
-  const bp = new URL('blueprint.json', location.href).href;
-  const url = 'https://playground.wordpress.net/?blueprint-url=' + encodeURIComponent(bp);
-  document.getElementById('pg').src = url;
-  document.getElementById('open').href = url;
+const $ = id => document.getElementById(id);
+const lines = s => s.split('\n').map(x => x.trim()).filter(Boolean);
+
+function gitResource(url, ref) {
+  const m = url.match(/github\.com\/([^/]+)\/([^/#?]+?)(?:\.git)?(?:\/|$)/);
+  if (!m) return null;
+  return { resource: 'git:directory', url: `https://github.com/${m[1]}/${m[2]}`, ref: ref || 'main' };
+}
+
+function buildBlueprint() {
+  const steps = [];
+  const bp = {
+    $schema: 'https://playground.wordpress.net/blueprint-schema.json',
+    landingPage: $('landing').value,
+    preferredVersions: { php: $('php').value, wp: $('wp').value },
+    features: { networking: true },
+    login: true,
+    siteOptions: { blogname: 'WP Test Bench' },
+    steps
+  };
+  const ts = $('themeSlug').value.trim(), tg = $('themeGit').value.trim();
+  if (tg) { const r = gitResource(tg, $('themeRef').value.trim()); if (r) steps.push({ step: 'installTheme', themeData: r, options: { activate: true } }); }
+  else if (ts) steps.push({ step: 'installTheme', themeData: { resource: 'wordpress.org/themes', slug: ts }, options: { activate: true } });
+  lines($('plugSlugs').value).forEach(s => steps.push({ step: 'installPlugin', pluginData: { resource: 'wordpress.org/plugins', slug: s }, options: { activate: true } }));
+  lines($('plugGit').value).forEach(u => { const r = gitResource(u, 'main'); if (r) steps.push({ step: 'installPlugin', pluginData: r, options: { activate: true } }); });
+  if ($('demo').checked) {
+    steps.push({ step: 'installPlugin', pluginData: { resource: 'wordpress.org/plugins', slug: 'wordpress-importer' }, options: { activate: true } });
+    steps.push({ step: 'runPHP', code: "<?php require '/wordpress/wp-load.php'; require_once ABSPATH.'wp-admin/includes/file.php'; $f=download_url('https://raw.githubusercontent.com/WPTT/theme-unit-test/master/themeunittestdata.wordpress.xml'); if(!is_wp_error($f)){ require_once WP_PLUGIN_DIR.'/wordpress-importer/wordpress-importer.php'; if(!class_exists('WP_Import')) require_once WP_PLUGIN_DIR.'/wordpress-importer/class-wp-import.php'; $i=new WP_Import(); $i->fetch_attachments=false; ob_start(); $i->import($f); ob_end_clean(); }" });
+  }
+  return bp;
+}
+
+function url() { return 'https://playground.wordpress.net/#' + JSON.stringify(buildBlueprint()); }
+function load() { $('pg').src = 'about:blank'; setTimeout(() => { $('pg').src = url(); }, 50); }
+
+$('load').onclick = load;
+$('full').onclick = () => window.open(url(), '_blank');
+$('share').onclick = async () => {
+  const p = new URLSearchParams(); p.set('bp', btoa(unescape(encodeURIComponent(JSON.stringify(buildBlueprint())))));
+  const link = location.origin + location.pathname + '?' + p;
+  try { await navigator.clipboard.writeText(link); $('share').textContent = 'Copied!'; } catch { prompt('Copy:', link); }
+  setTimeout(() => $('share').textContent = 'Copy share link', 1500);
+};
+
+// restore from share link
+const q = new URLSearchParams(location.search).get('bp');
+if (q) {
+  try {
+    const bp = JSON.parse(decodeURIComponent(escape(atob(q))));
+    $('php').value = bp.preferredVersions?.php || '8.3'; $('wp').value = bp.preferredVersions?.wp || 'latest';
+    const s = bp.steps || [], pl = [], pg = [];
+    s.forEach(x => {
+      if (x.step === 'installTheme') { const d = x.themeData; if (d.slug) $('themeSlug').value = d.slug; else { $('themeGit').value = d.url; $('themeRef').value = d.ref; } }
+      if (x.step === 'installPlugin') { const d = x.pluginData; if (d.slug && d.slug !== 'wordpress-importer') pl.push(d.slug); else if (d.url) pg.push(d.url); }
+      if (x.step === 'runPHP') $('demo').checked = true;
+    });
+    $('plugSlugs').value = pl.join('\n'); $('plugGit').value = pg.join('\n');
+    if (bp.landingPage) $('landing').value = bp.landingPage;
+  } catch (e) { console.warn(e); }
+}
+load();
 </script>
 </body>
 </html>
